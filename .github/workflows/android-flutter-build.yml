@@ -121,6 +121,22 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      - name: Install Android SDK CMake
+        if: github.ref_name == 'android-removable-plugins-test'
+        shell: pwsh
+        run: |
+          $sdk = $env:ANDROID_HOME
+          if (-not $sdk) { $sdk = $env:ANDROID_SDK_ROOT }
+          if (-not $sdk) { throw 'Android SDK path is unavailable' }
+          $sdkmanager = Get-ChildItem (Join-Path $sdk 'cmdline-tools') -Filter sdkmanager.bat -Recurse | Select-Object -First 1
+          if (-not $sdkmanager) { throw "sdkmanager.bat not found under $sdk" }
+          & $sdkmanager.FullName "--sdk_root=$sdk" 'cmake;3.22.1'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & (Join-Path $sdk 'cmake/3.22.1/bin/cmake.exe') --version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & (Join-Path $sdk 'cmake/3.22.1/bin/ninja.exe') --version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Install FVM
         shell: pwsh
         run: |
