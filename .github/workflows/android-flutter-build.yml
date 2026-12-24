@@ -103,6 +103,18 @@ jobs:
         with:
           python-version: '3.12'
 
+      - name: Install Emscripten for bundled plugins
+        if: github.ref_name == 'android-removable-plugins-test'
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: '4.0.14'
+          actions-cache-folder: emsdk-cache
+
+      - name: Install TypeScript for bundled plugins
+        if: github.ref_name == 'android-removable-plugins-test'
+        shell: pwsh
+        run: npm install --prefix .ci-tools/typescript --no-audit --no-fund typescript@5.9.3
+
       - name: Install Java
         uses: actions/setup-java@v4
         with:
