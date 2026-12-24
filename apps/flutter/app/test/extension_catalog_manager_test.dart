@@ -469,8 +469,13 @@ void main() {
     });
   }
 
-  for (final kind in <String>['skill', 'toolpkg']) {
-    testWidgets('removing a $kind returns to the searchable package list', (
+  for (final (kind, builtin) in <(String, bool)>[
+    ('skill', false),
+    ('toolpkg', false),
+    ('toolpkg', true),
+  ]) {
+    final label = builtin ? 'an Android built-in $kind' : 'a $kind';
+    testWidgets('removing $label returns to the searchable package list', (
       tester,
     ) async {
       if (kind == 'toolpkg') {
@@ -479,7 +484,8 @@ void main() {
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.view.resetDevicePixelRatio);
       }
-      final bridge = _CatalogBridge()..externalToolpkg = kind == 'toolpkg';
+      final bridge = _CatalogBridge()
+        ..externalToolpkg = kind == 'toolpkg' && !builtin;
       final clients = GeneratedCoreProxyClients(bridge);
       final topBar = TopBarController();
       final layout = MainLayoutController();
@@ -617,7 +623,7 @@ void main() {
       expect(find.byTooltip('搜索（Ctrl+F）'), findsOneWidget);
       expect(find.byTooltip('更多'), findsOneWidget);
       expect(tester.takeException(), isNull);
-    });
+    }, variant: const TargetPlatformVariant({TargetPlatform.android}));
   }
 
   for (final hasStandaloneRoute in [false, true]) {

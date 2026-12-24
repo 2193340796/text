@@ -3,6 +3,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:operit_ui/operit_ui.dart' show OperitFontWeight;
@@ -1600,11 +1601,19 @@ class _ExtensionDetailScreenState extends State<ExtensionDetailScreen>
         : context.l10n.uiExtensionDetailScreenManageCard3((name).toString());
   }
 
+  /// Android can uninstall bundled packages through the existing package manager.
+  /// Other bundled extension kinds keep their existing management behavior.
+  bool _canRemoveExtension(core_proxy.ExtensionCatalogEntry entry) {
+    if (entry.source != 'builtin' || entry.isCustomized) return true;
+    return !kIsWeb &&
+        defaultTargetPlatform == TargetPlatform.android &&
+        (entry.kind == 'toolpkg' || entry.kind == 'script');
+  }
+
   Widget _manageCard(core_proxy.ExtensionCatalogEntry entry, bool busy) {
     final colorScheme = Theme.of(context).colorScheme;
     final customized = entry.isCustomized;
-    final removable = entry.source != 'builtin' || customized;
-    if (!removable) {
+    if (!_canRemoveExtension(entry)) {
       return _EmptyLine(text: context.l10n.uiExtensionDetailScreenText8);
     }
     return StoreGroupedList(
@@ -1711,7 +1720,7 @@ class _ExtensionDetailScreenState extends State<ExtensionDetailScreen>
             title: Text(context.l10n.uiExtensionDetailScreenTitle13),
           ),
         ),
-        if (entry.source != 'builtin' && !entry.isCustomized)
+        if (_canRemoveExtension(entry) && !entry.isCustomized)
           PopupMenuItem<String>(
             value: 'remove',
             enabled: !_controller.isBusy(

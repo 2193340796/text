@@ -2,6 +2,9 @@ name: Android Flutter Build
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - android-removable-plugins-test
 
 permissions:
   contents: read
@@ -94,6 +97,12 @@ jobs:
         with:
           node-version: 24
 
+      - name: Install Python
+        if: github.ref_name == 'android-removable-plugins-test'
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
       - name: Install Java
         uses: actions/setup-java@v4
         with:
@@ -134,6 +143,7 @@ jobs:
           }
 
       - name: Restore Android signing material
+        if: github.ref_name != 'android-removable-plugins-test'
         shell: pwsh
         env:
           ANDROID_RELEASE_KEYSTORE_BASE64: ${{ secrets.ANDROID_RELEASE_KEYSTORE_BASE64 }}
@@ -169,6 +179,7 @@ jobs:
           key: ${{ runner.os }}-${{ runner.arch }}-android-v8-${{ hashFiles('tools/build_scripts/prepare_android_v8.py', 'apps/flutter/native/operit-flutter-bridge/Cargo.lock') }}
 
       - name: Build and package Android app
+        if: github.ref_name != 'android-removable-plugins-test'
         shell: pwsh
         run: |
           $version = (Select-String -Path apps/flutter/app/pubspec.yaml -Pattern '^version:\s*(\d+\.\d+\.\d+)\+(\d+)\s*$').Matches
@@ -177,11 +188,38 @@ jobs:
           }
           python tools/build_scripts/build_flutter_android.py --build-name $version[0].Groups[1].Value --build-number $version[0].Groups[2].Value --enforce-lockfile
 
+      - name: Build installable Android test APK
+        if: github.ref_name == 'android-removable-plugins-test'
+        shell: pwsh
+        run: |
+          python -c "import sys; sys.path.insert(0, 'tools/build_scripts'); from common import prepare_plugin_assets, flutter_pub_get; prepare_plugin_assets(flutter_assets=True); flutter_pub_get(enforce_lockfile=True)"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Push-Location apps/flutter/app
+          try {
+            fvm flutter build apk --debug --target-platform android-arm64 --android-project-arg=operitRuntime=app
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            fvm flutter test --no-pub test/extension_catalog_manager_test.dart --plain-name 'removing an Android built-in toolpkg'
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          } finally {
+            Pop-Location
+          }
+
+      - name: Upload Android test APK
+        if: github.ref_name == 'android-removable-plugins-test'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Operit2-Android-removable-plugins-test
+          path: apps/flutter/app/build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Build and package Android module
+        if: github.ref_name != 'android-removable-plugins-test'
         shell: pwsh
         run: python tools/build_scripts/build_android_module_release.py --enforce-lockfile
 
       - name: Upload Android artifacts
+        if: github.ref_name != 'android-removable-plugins-test'
         uses: actions/upload-artifact@v4
         with:
           name: operit2-android-${{ github.sha }}
@@ -190,6 +228,7 @@ jobs:
           retention-days: 14
 
       - name: Upload Android module artifact
+        if: github.ref_name != 'android-removable-plugins-test'
         uses: actions/upload-artifact@v4
         with:
           name: operit2-android-module-${{ github.sha }}
