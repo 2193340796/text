@@ -143,6 +143,8 @@ val selectedOperitRustTargets = selectedOperitRustTargets(operitRustTargets)
 val operitRuntime = providers.gradleProperty("operitRuntime").getOrElse("app")
 require(operitRuntime in setOf("app", "module")) { "Unsupported operitRuntime=$operitRuntime" }
 val operitExternalRuntime = operitRuntime == "module"
+val operitTestRelease = providers.gradleProperty("operitTestRelease").orNull == "true"
+require(!operitTestRelease || !operitExternalRuntime) { "Test release packaging supports only the standalone app" }
 val operitModuleAndroid = layout.projectDirectory.dir("../../../../android-module/android")
 
 android {
@@ -224,7 +226,14 @@ android {
         }
 
         release {
-            signingConfig = signingConfigs.getByName("release")
+            signingConfig = if (operitTestRelease) signingConfigs.getByName("debug") else signingConfigs.getByName("release")
+            if (operitTestRelease) {
+                applicationIdSuffix = ".pluginstest"
+                manifestPlaceholders["operitAppLabel"] = "Operit2 Plugins Test"
+                manifestPlaceholders["operitShortcuts"] = "@xml/plugin_test_shortcuts"
+                manifestPlaceholders["operitAccessibilityPackage"] = "app.operit.accessibility.pluginstest"
+                buildConfigField("String", "OPERIT_ACCESSIBILITY_PACKAGE", "\"app.operit.accessibility.pluginstest\"")
+            }
             proguardFiles("proguard-rules.pro")
             if (operitExternalRuntime) {
                 proguardFiles(operitModuleAndroid.file("proguard-rules.pro"))

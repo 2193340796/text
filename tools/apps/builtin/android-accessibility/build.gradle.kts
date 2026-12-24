@@ -35,7 +35,12 @@ android {
         val main = requireNotNull(mainAndroid)
         signingConfigs.getByName("debug").initWith(requireNotNull(main.buildTypes.getByName("debug").signingConfig))
         signingConfigs.create("operitRelease").initWith(requireNotNull(main.buildTypes.getByName("release").signingConfig))
-        buildTypes.getByName("release").signingConfig = signingConfigs.getByName("operitRelease")
+        buildTypes.getByName("release").apply {
+            signingConfig = signingConfigs.getByName("operitRelease")
+            if (providers.gradleProperty("operitTestRelease").orNull == "true") {
+                applicationIdSuffix = ".pluginstest"
+            }
+        }
     } else if (providers.gradleProperty("operitSigningProperties").isPresent) {
         val signing = Properties().apply {
             file(providers.gradleProperty("operitSigningProperties").get()).inputStream().use { load(it) }
