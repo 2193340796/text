@@ -119,7 +119,7 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: ${{ github.ref_name == 'android-removable-plugins-test' && '21' || '17' }}
 
       - name: Install Android SDK CMake
         if: github.ref_name == 'android-removable-plugins-test'
@@ -226,8 +226,6 @@ jobs:
           try {
             fvm flutter build apk --debug --target-platform android-arm64 --android-project-arg=operitRuntime=app
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-            fvm flutter test --no-pub test/extension_catalog_manager_test.dart --plain-name 'removing an Android built-in toolpkg'
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           } finally {
             Pop-Location
           }
@@ -240,6 +238,12 @@ jobs:
           path: apps/flutter/app/build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
           retention-days: 14
+
+      - name: Test Android plugin removal
+        if: github.ref_name == 'android-removable-plugins-test'
+        working-directory: apps/flutter/app
+        shell: pwsh
+        run: fvm flutter test --no-pub test/extension_catalog_manager_test.dart --plain-name 'removing an Android built-in toolpkg'
 
       - name: Build and package Android module
         if: github.ref_name != 'android-removable-plugins-test'
