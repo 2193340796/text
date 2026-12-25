@@ -226,7 +226,7 @@ android {
         }
 
         release {
-            signingConfig = if (operitTestRelease) signingConfigs.getByName("debug") else signingConfigs.getByName("release")
+            signingConfig = signingConfigs.getByName("release")
             if (operitTestRelease) {
                 applicationIdSuffix = ".pluginstest"
                 manifestPlaceholders["operitAppLabel"] = "Operit2 Plugins Test"

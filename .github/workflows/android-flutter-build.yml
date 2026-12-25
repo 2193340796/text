@@ -222,15 +222,20 @@ jobs:
         env:
           ORG_GRADLE_PROJECT_operitTestRelease: 'true'
         run: |
-          $androidUserHome = $env:ANDROID_USER_HOME
-          if (-not $androidUserHome) { $androidUserHome = Join-Path $env:USERPROFILE '.android' }
-          $debugKeystore = Join-Path $androidUserHome 'debug.keystore'
-          if (-not (Test-Path $debugKeystore)) {
-            New-Item -ItemType Directory -Force -Path $androidUserHome | Out-Null
-            keytool -genkeypair -keystore $debugKeystore -storepass android -keypass android -alias androiddebugkey -dname 'CN=Android Debug,O=Android,C=US' -keyalg RSA -keysize 2048 -validity 10000
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          }
-          python -c "import sys; sys.path.insert(0, 'tools/build_scripts'); from common import prepare_plugin_assets, flutter_pub_get; prepare_plugin_assets(flutter_assets=True); flutter_pub_get(enforce_lockfile=True)"
+          $signingDir = Join-Path $PWD 'tools/release/secrets'
+          New-Item -ItemType Directory -Force -Path $signingDir | Out-Null
+          $keystore = Join-Path $signingDir 'plugin-test.keystore'
+          $password = [Guid]::NewGuid().ToString('N')
+          Write-Output "::add-mask::$password"
+          keytool -genkeypair -keystore $keystore -storepass $password -keypass $password -alias operit-plugin-test -dname 'CN=Operit2 Plugin Test' -keyalg RSA -keysize 2048 -validity 10000
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          @"
+          RELEASE_STORE_FILE=plugin-test.keystore
+          RELEASE_STORE_PASSWORD=$password
+          RELEASE_KEY_ALIAS=operit-plugin-test
+          RELEASE_KEY_PASSWORD=$password
+          "@ | Set-Content -Path (Join-Path $signingDir 'android-signing.properties') -Encoding utf8
+          python -c "import sys; sys.path.insert(0, 'tools/build_scripts'); from common import prepare_plugin_assets, flutter_pub_get; from build_flutter_android import ensure_android_signing; ensure_android_signing(); prepare_plugin_assets(flutter_assets=True); flutter_pub_get(enforce_lockfile=True)"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Push-Location apps/flutter/app
           try {
